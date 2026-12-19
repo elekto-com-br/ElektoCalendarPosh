@@ -250,6 +250,21 @@ The module is meant to be the calendar engine of other scripts and modules, whic
 
 A job set for the 22nd workday of the month runs on the last one in a month that has only 20; the position goes from 1 to 31, or from -1 to -31 counting from the end.
 
+## Security
+
+Every release after 0.1.1 is built by [a public workflow](https://github.com/elekto-com-br/ElektoCalendarPosh/blob/main/.github/workflows/publish.yml), from a commit of `main` that passed the tests on Windows and Linux, in a job with no third-party tools. A person approves each publication, with a one-time code. The package has no dependencies and no binaries.
+
+Those packages carry a build provenance attestation. To check the one that the Gallery serves:
+
+```powershell
+Invoke-WebRequest https://www.powershellgallery.com/api/v2/package/ElektoCalendarPosh/<version> -OutFile ElektoCalendarPosh.nupkg
+gh attestation verify ElektoCalendarPosh.nupkg --repo elekto-com-br/ElektoCalendarPosh
+```
+
+The files are not Authenticode signed. In production, pin the version you install.
+
+Found a vulnerability? [Report it privately](https://github.com/elekto-com-br/ElektoCalendarPosh/security/advisories/new), not in an issue.
+
 ## Development
 
 The source has one file per function, under `Public` and `Private`. `Build.ps1` parses every script, validates the manifest, runs PSScriptAnalyzer and the [Pester](https://pester.dev) tests (when installed) and stages the package in `./out`, with all the functions in a single `.psm1`, which loads faster:

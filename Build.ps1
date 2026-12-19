@@ -19,6 +19,11 @@ version.
 .PARAMETER SkipTests
 Does not run the Pester tests.
 
+.PARAMETER StageOnly
+Only checks the syntax and the manifest, and stages the package. It runs nothing but this script and
+PowerShell itself: no analyzer, no Pester, no other module. The publish workflow builds so the package it
+publishes, away from the tools of the tests.
+
 .EXAMPLE
 ./Build.ps1
 
@@ -27,7 +32,8 @@ Does not run the Pester tests.
 #>
 param (
     [string]$ExpectedVersion,
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [switch]$StageOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -55,7 +61,10 @@ Write-Host "Manifest OK (version $($manifest.Version))."
 
 # 3. Static analysis: errors fail the build, warnings are only shown. In the tests, Pester's blocks share
 #    variables in ways the analyzer cannot follow, and the helpers that write files need no ShouldProcess.
-if (Get-Module -ListAvailable PSScriptAnalyzer) {
+if ($StageOnly) {
+    Write-Host 'Only staging (-StageOnly): no static analysis, no tests.'
+}
+elseif (Get-Module -ListAvailable PSScriptAnalyzer) {
     $severity = 'Error', 'Warning'
     $sources = "$moduleName.psd1", "$moduleName.psm1", 'Build.ps1', 'Private', 'Public' | ForEach-Object { Join-Path $PSScriptRoot $_ }
     $findings = @(
@@ -73,7 +82,8 @@ else {
 }
 
 # 4. Tests, on the source
-if ($SkipTests) {
+if ($StageOnly) { }
+elseif ($SkipTests) {
     Write-Warning 'Skipping the tests (-SkipTests).'
 }
 elseif ($pester = Get-Module -ListAvailable Pester | Where-Object Version -GE '5.0' | Sort-Object Version -Descending | Select-Object -First 1) {
@@ -111,6 +121,7 @@ $merged = foreach ($folder in 'Private', 'Public') {
 }
 [IO.File]::WriteAllLines((Join-Path $outDir "$moduleName.psm1"), [string[]]$merged, [Text.UTF8Encoding]::new($false))
 Write-Host "Package staged at $outDir."
+if ($StageOnly) { return }
 
 # 6. Import the package in a clean process: every function in the manifest is exported, has its help,
 #    and works
